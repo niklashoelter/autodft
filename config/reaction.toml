@@ -62,6 +62,8 @@ increased_nprocs = 24
 # the job's cores and time; no non-memory retry raises %maxcore, and no retry
 # lowers it or the cores.
 increased_mem_per_core = 2500
+# The CPU partition's MaxMemPerNode: above it an escalated retry is unsatisfiable.
+max_mem_per_job_mb = 75200
 
 [slurm]
 partition = "CPU"
