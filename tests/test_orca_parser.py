@@ -303,6 +303,21 @@ class TestCheckOutput:
         assert result.energy is not None
         assert result.checks["Termination"] is True
 
+    @pytest.mark.parametrize("n_total, passes", [
+        ("306.000005539079", True), ("305.999400000000", True),
+        ("306.034617390300", False), ("306.002029000000", False),
+    ])
+    def test_a_collapsed_scf_fails_on_its_electron_count(self, tmp_path: Path, n_total, passes):
+        scf = f"N(Total)           :      306.120000000000 electrons\nN(Total)           :      {n_total} electrons\n"
+        job_path = self._write_output(tmp_path, scf + ENERGY_OUTPUT + "\n" + NORMAL_TERMINATION)
+        result = OrcaParser().check_output(job_path, "singlepoint")
+        assert result.checks["Electron Count"] is passes
+        assert result.success is passes
+
+    def test_an_output_without_an_electron_count_passes(self, tmp_path: Path):
+        job_path = self._write_output(tmp_path, ENERGY_OUTPUT + "\n" + NORMAL_TERMINATION)
+        assert OrcaParser().check_output(job_path, "singlepoint").checks["Electron Count"] is True
+
     def test_failed_termination(self, tmp_path: Path):
         job_path = self._write_output(tmp_path, ABNORMAL_TERMINATION)
         parser = OrcaParser()
