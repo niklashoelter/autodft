@@ -28,6 +28,7 @@ class QMResult:
                     makes the "keep the N lowest" ORDER BY an arbitrary tie.
         conformer_degeneracies: GOAT's degeneracy per conformer, index-aligned
                     with ``conformers``.
+        electron_count: The last SCF's grid-integrated number of electrons (if printed).
     """
 
     success: bool
@@ -37,6 +38,7 @@ class QMResult:
     conformers: Optional[list[str]] = None
     conformer_energies: Optional[list[float]] = None
     conformer_degeneracies: Optional[list[Optional[int]]] = None
+    electron_count: Optional[float] = None
 
 
 class QMEngine(ABC):

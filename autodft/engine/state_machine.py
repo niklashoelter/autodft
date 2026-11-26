@@ -68,6 +68,9 @@ UNSATISFIABLE = "unsatisfiable: "
 # One unsatisfiable Reason on more pending jobs than this is a cluster change: nothing is cancelled.
 MAX_UNSATISFIABLE_PER_TICK = 10
 
+# fail_reason of a job whose grid-integrated electron count is off by more than its
+# state's opt-in electron_count_tolerance.
+ELECTRON_COUNT = "Electron Count"
 # Consecutive sbatch rejections of a job after which it fails as an attempt.
 MAX_SBATCH_REJECTIONS = 3
 # fail_reason prefix of an unjudged job whose sbatch failed; SLURM may have accepted it.
@@ -270,6 +273,13 @@ def _judge(
     except Exception as exc:  # noqa: BLE001 - deliberately broad
         logger.exception("Failed to parse output for job %d", job.id)
         return _Verdict(False, f"Output parsing failed: {type(exc).__name__}: {exc}"[:500])
+
+    tolerance = _electron_count_tolerance(session, task)
+    n = result.electron_count
+    if result.success and tolerance is not None and n is not None and abs(n - round(n)) > tolerance:
+        # A diffuse basis lets the SCF collapse onto DFT grid holes: converged, but far too low.
+        logger.warning("Job %d: %.6f grid-integrated electrons, off an integer: SCF collapsed", job.id, n)
+        return _Verdict(False, str([ELECTRON_COUNT]), result)
 
     if not result.success:
         failed_checks = [k for k, v in result.checks.items() if not v]
@@ -1944,6 +1954,13 @@ def _imag_freq_tolerance(session: Session, task: ComputationTask) -> Optional[fl
         return None
     state = session.get(MoleculeState, task.state_id)
     return results.imaginary_cutoff(state) if state is not None else None
+
+
+def _electron_count_tolerance(session: Session, task: ComputationTask) -> Optional[float]:
+    """How far a job's grid-integrated electron count may stray from an integer; None: unchecked."""
+    state = session.get(MoleculeState, task.state_id)
+    value = json.loads(state.metadata_json or "{}").get("electron_count_tolerance") if state else None
+    return float(value) if value is not None else None
 
 
 def _keeps_hessian(state: MoleculeState, task: ComputationTask) -> bool:

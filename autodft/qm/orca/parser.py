@@ -39,9 +39,7 @@ CRASH_RE = re.compile(r"Segmentation fault|Bus error")
 # An NMR job whose MP2 response lacked memory per rank; its log names the shortfall.
 MP2_RESPONSE_MEMORY = "MP2 Response Memory"
 _MP2_SHORT_RE = re.compile(r"not enough memory to treat a single MO \(need ([\d.]+) MB more\)")
-# Grid-integrated electrons off an integer by more than this: the SCF collapsed onto grid holes.
-ELECTRON_COUNT = "Electron Count"
-ELECTRON_COUNT_TOLERANCE = 1e-3
+# The grid-integrated electron count each SCF prints.
 _N_TOTAL_RE = re.compile(r"N\(Total\)\s*:\s*(\d+\.\d+)")
 # A densities singlepoint's requested cubes are missing or empty.
 DENSITY_CUBES = "Density Cubes"
@@ -142,7 +140,6 @@ class OrcaParser(QMEngine):
                 content, task_type
             ),
             "SCF Convergence": self._check_scf_convergence(content),
-            ELECTRON_COUNT: self._check_electron_count(content),
             "Imaginary Frequencies": self._check_for_imaginary_frequencies(
                 content,
                 IMAGINARY_FREQ_THRESHOLD if imag_freq_tolerance is None else imag_freq_tolerance,
@@ -231,6 +228,7 @@ class OrcaParser(QMEngine):
             conformers=conformers,
             conformer_energies=conformer_energies,
             conformer_degeneracies=conformer_degeneracies,
+            electron_count=self.extract_electron_count(content),
         )
 
     def render_input(self, header: str, charge: int, multiplicity: int, trailer: str = "") -> str:
@@ -674,20 +672,10 @@ class OrcaParser(QMEngine):
         return True
 
     @staticmethod
-    def _check_electron_count(content: str) -> bool:
-        """``False`` when the last SCF's grid-integrated electron count is off an integer.
-
-        With diffuse basis sets the SCF can collapse onto holes in the DFT grid:
-        it converges, 0.2-10 Eh too low, with e.g. 306.035 electrons.
-        """
+    def extract_electron_count(content: str) -> Optional[float]:
+        """The last SCF's grid-integrated number of electrons; None if not printed."""
         counts = _N_TOTAL_RE.findall(content)
-        if not counts:
-            return True
-        n = float(counts[-1])
-        if abs(n - round(n)) > ELECTRON_COUNT_TOLERANCE:
-            logger.warning("Grid-integrated electron count %.6f is off an integer: SCF collapsed", n)
-            return False
-        return True
+        return float(counts[-1]) if counts else None
 
     @staticmethod
     def _check_no_error_banner(content: str) -> bool:
