@@ -46,6 +46,8 @@ _RETRY_EFFECTS = {
         f"{s.displacement} A along its lowest mode"),
     "RecoverSinglepointSCF": lambda s: (
         "singlepoint SCF failure: MaxIter 500 and a level shift; from attempt 3 also Normal SCF and SlowConv"),
+    "RaiseOverlapThreshold": lambda s: (
+        "electron count off an integer (opt-in per state): %scf Sthresh 1e-6"),
     "IncreaseMP2ResponseMemory": lambda s: (
         "NMR MP2 response short of memory: %maxcore raised by what it lacked (1.5x without a number); "
         "--mem keeps the previous job's margin, 25 % more after a SLURM OOM"),

@@ -18,7 +18,7 @@ from typing import Optional
 
 import numpy as np
 
-from autodft.qm.orca.parser import MP2_RESPONSE_MEMORY, OrcaParser, mp2_response_memory_short
+from autodft.qm.orca.parser import ELECTRON_COUNT, MP2_RESPONSE_MEMORY, OrcaParser, mp2_response_memory_short
 
 __all__ = [
     "FailureInfo",
@@ -659,6 +659,32 @@ class RecoverSinglepointSCF(RetryStrategy):
         return input_content, submit_content
 
 
+class RaiseOverlapThreshold(RetryStrategy):
+    """Drop near-linearly dependent basis functions (``Sthresh 1e-6``) after a collapsed SCF.
+
+    A diffuse basis (def2-QZVPD) lets the SCF converge far too low, with an electron
+    count off an integer; removing the near-dependent combinations prevents it.
+    """
+
+    _MARKER = "# autodft: overlap threshold"
+
+    def applies(self, failure: FailureInfo, task_type: str) -> bool:
+        return ELECTRON_COUNT in (failure.fail_reason or "")
+
+    def modify(
+        self,
+        input_content: str,
+        submit_content: str,
+        failure: FailureInfo,
+    ) -> tuple[str, str]:
+        if self._MARKER in input_content:
+            return input_content, submit_content
+        block = f"{self._MARKER}\n%scf\n  Sthresh 1e-6\nend\n"
+        if re.search(r"(?m)^\s*\*\s*xyz", input_content):
+            return re.sub(r"(?m)^(?=\s*\*\s*xyz)", block, input_content, count=1), submit_content
+        return input_content.rstrip() + "\n" + block, submit_content
+
+
 class IncreaseMP2ResponseMemory(RetryStrategy):
     """Raise %maxcore by what an NMR job's MP2 response said it lacked.
 
@@ -709,6 +735,7 @@ _DEFAULT_STRATEGIES: list[RetryStrategy] = [
     TightenConvergence(),
     PerturbImaginaryMode(),
     RecoverSinglepointSCF(),
+    RaiseOverlapThreshold(),
     IncreaseMP2ResponseMemory(),
 ]
 
@@ -736,6 +763,7 @@ def build_strategies(settings=None) -> list[RetryStrategy]:
         TightenConvergence(),
         PerturbImaginaryMode(displacement=opt_cfg.displacement),
         RecoverSinglepointSCF(),
+        RaiseOverlapThreshold(),
         IncreaseMP2ResponseMemory(),
     ]
 

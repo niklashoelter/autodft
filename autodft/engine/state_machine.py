@@ -40,7 +40,7 @@ from autodft.models.project_job import ProjectJob
 from autodft.models.state import MoleculeState
 from autodft.models.task import ComputationTask
 from autodft.qm.base import QMEngine, QMResult
-from autodft.qm.orca.parser import DENSITY_CUBES, MP2_RESPONSE_MEMORY, OrcaParser
+from autodft.qm.orca.parser import DENSITY_CUBES, ELECTRON_COUNT, MP2_RESPONSE_MEMORY, OrcaParser
 
 logger = logging.getLogger(__name__)
 
@@ -68,9 +68,6 @@ UNSATISFIABLE = "unsatisfiable: "
 # One unsatisfiable Reason on more pending jobs than this is a cluster change: nothing is cancelled.
 MAX_UNSATISFIABLE_PER_TICK = 10
 
-# fail_reason of a job whose grid-integrated electron count is off by more than its
-# state's opt-in electron_count_tolerance.
-ELECTRON_COUNT = "Electron Count"
 # Consecutive sbatch rejections of a job after which it fails as an attempt.
 MAX_SBATCH_REJECTIONS = 3
 # fail_reason prefix of an unjudged job whose sbatch failed; SLURM may have accepted it.

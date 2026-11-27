@@ -38,6 +38,9 @@ STALL_MARKER = "AUTODFT STALLED:"
 CRASH_RE = re.compile(r"Segmentation fault|Bus error")
 # An NMR job whose MP2 response lacked memory per rank; its log names the shortfall.
 MP2_RESPONSE_MEMORY = "MP2 Response Memory"
+# fail_reason of a job whose grid-integrated electron count is off by more than its
+# state's opt-in electron_count_tolerance.
+ELECTRON_COUNT = "Electron Count"
 _MP2_SHORT_RE = re.compile(r"not enough memory to treat a single MO \(need ([\d.]+) MB more\)")
 # The grid-integrated electron count each SCF prints.
 _N_TOTAL_RE = re.compile(r"N\(Total\)\s*:\s*(\d+\.\d+)")

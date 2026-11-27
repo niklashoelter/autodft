@@ -10,6 +10,7 @@ from autodft.engine.state_machine import ELECTRON_COUNT, _judge
 from autodft.models import ComputationJob, ComputationTask, SlurmStatus, TaskStatus, TaskType
 from autodft.qm.base import QMResult
 from autodft.qm.orca.parser import OrcaParser
+from autodft.qm.orca.retry import FailureInfo, apply_retry_strategies, build_strategies
 
 
 class _Engine:
@@ -63,3 +64,19 @@ def test_the_parser_reads_the_last_scfs_count():
     content = "N(Total)           :      306.120000000000 electrons\nN(Total)           :      306.034617390300 electrons\n"
     assert OrcaParser.extract_electron_count(content) == pytest.approx(306.0346174)
     assert OrcaParser.extract_electron_count("no SCF here") is None
+
+
+_INPUT = "!wB97X-D3 def2-QZVPD\n%maxcore 4000\n%scf\n  Convergence Tight\nend\n\n*xyzfile 0 1 input.xyz\n"
+
+
+def test_a_collapsed_scf_is_retried_with_a_raised_overlap_threshold():
+    failure = FailureInfo(fail_reason=str([ELECTRON_COUNT]), previous_job_path="", attempt=2)
+    inp, sub = apply_retry_strategies("singlepoint", failure, _INPUT, "#SBATCH --mem=64800\n", build_strategies())
+    assert inp.index("%scf\n  Sthresh 1e-6\nend\n") < inp.index("*xyzfile")
+    assert sub == "#SBATCH --mem=64800\n"
+    assert apply_retry_strategies("singlepoint", failure, inp, sub, build_strategies())[0] == inp
+
+
+def test_other_failures_keep_the_overlap_threshold():
+    failure = FailureInfo(fail_reason=str(["Termination"]), previous_job_path="", attempt=2)
+    assert "Sthresh" not in apply_retry_strategies("singlepoint", failure, _INPUT, "", build_strategies())[0]
